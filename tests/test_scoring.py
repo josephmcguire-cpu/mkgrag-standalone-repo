@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+
 from mkgrag_rag.models import GraphRagSearchRequest, TranscriptChunkRecord, VideoRecord
 from mkgrag_rag.scoring import (
     cosine_similarity,

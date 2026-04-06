@@ -5,6 +5,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
+
 from mkgrag_rag.factory import create_graph_rag_repository
 from mkgrag_rag.memory_repository import MemoryGraphRagRepository
 

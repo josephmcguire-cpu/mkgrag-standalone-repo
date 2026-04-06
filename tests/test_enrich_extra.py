@@ -5,6 +5,7 @@ from __future__ import annotations
 from unittest.mock import MagicMock
 
 import pytest
+
 from mkgrag_rag.enrich import apply_mentions_to_index, parse_entities_json, parse_entity_mentions_json
 
 

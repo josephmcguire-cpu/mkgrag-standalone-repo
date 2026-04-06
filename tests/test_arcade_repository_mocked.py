@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+
 from mkgrag_rag.arcade_repository import ArcadeGraphRagRepository
 from mkgrag_rag.models import GraphRagSearchRequest
 from mkgrag_rag.seed import stable_fake_embedding

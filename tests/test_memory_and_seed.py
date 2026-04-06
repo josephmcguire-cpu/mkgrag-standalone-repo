@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+
 from mkgrag_rag.memory_repository import MemoryGraphRagRepository
 from mkgrag_rag.models import GraphRagSearchRequest
 from mkgrag_rag.scoring import rank_chunks_for_query

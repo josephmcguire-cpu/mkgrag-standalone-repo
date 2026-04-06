@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+
 from mkgrag_rag.arcade_repository import _state_from_arcade_rows
 
 

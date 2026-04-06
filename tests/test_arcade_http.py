@@ -5,6 +5,7 @@ from __future__ import annotations
 import httpx
 import pytest
 import respx
+
 from mkgrag_rag.arcade_client import ArcadeDbHttpClient
 
 

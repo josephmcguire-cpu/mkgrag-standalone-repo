@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+
 from mkgrag_rag.ingest import rough_transcript_segments
 
 pytestmark = pytest.mark.unit

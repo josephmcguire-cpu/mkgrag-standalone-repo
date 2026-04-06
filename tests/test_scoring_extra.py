@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+
 from mkgrag_rag.models import GraphRagSearchRequest, TranscriptChunkRecord
 from mkgrag_rag.scoring import collect_hits_from_ranked, cosine_similarity, rank_chunks_for_query, text_snippet
 from mkgrag_rag.state import GraphRagState

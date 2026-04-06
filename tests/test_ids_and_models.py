@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import pytest
+from pydantic import ValidationError
+
 from mkgrag_rag.ids import make_chunk_id
 from mkgrag_rag.models import GraphRagSearchRequest, TranscriptChunkRecord
-from pydantic import ValidationError
 
 
 @pytest.mark.unit

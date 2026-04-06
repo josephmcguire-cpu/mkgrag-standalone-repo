@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+
 from mkgrag_rag.enrich import keyword_entity_guess, parse_entities_json, parse_entity_mentions_json
 from mkgrag_rag.ingest import segments_to_chunks
 from mkgrag_rag.models import EntityRecord
