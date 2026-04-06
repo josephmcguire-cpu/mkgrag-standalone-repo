@@ -1,0 +1,69 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+# Standalone MKGRAG distribution (exported from the MAM monorepo).
+# Refresh mkgrag_rag/ + tests/ from packages/mkgrag-rag via scripts/sync-mkgrag-standalone-template.sh.
+
+[project]
+name = "mkgrag-standalone"
+version = "0.1.0"
+description = "Graph RAG API + mkgrag_rag library (standalone extract from media-asset-management-demo)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.27",
+    "httpx>=0.27",
+    "pydantic>=2.6",
+    "pydantic-settings>=2.2",
+    "fastembed>=0.3",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=4.0",
+    "respx>=0.20",
+    "ruff>=0.9",
+]
+
+[project.scripts]
+mkgrag-api = "mkgrag_api.main:run"
+
+[tool.hatch.build.targets.wheel]
+packages = ["mkgrag_rag", "mkgrag_api"]
+
+[tool.hatch.build.targets.sdist]
+include = ["README.md", "pyproject.toml", "mkgrag_rag", "mkgrag_api"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 120
+extend-exclude = ["mkgrag_rag"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "UP", "B", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# FastAPI dependency injection pattern.
+"mkgrag_api/routes.py" = ["B008"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = ["unit: fast unit tests"]
+
+[tool.coverage.run]
+source = ["mkgrag_rag", "mkgrag_api"]
+omit = [
+    "*/tests/*",
+    # HTTP ArcadeDB client/repository are covered by mocked unit tests; full paths need integration.
+    "mkgrag_rag/arcade_client.py",
+    "mkgrag_rag/arcade_repository.py",
+]
+
+[tool.coverage.report]
+fail_under = 99
+exclude_lines = ["pragma: no cover", "if TYPE_CHECKING:", "\\.\\.\\."]

@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.6.9"
+      - name: Sync (locked)
+        run: uv sync --frozen --extra dev
+      - name: Ruff (mkgrag_api + tests)
+        run: uv run ruff check mkgrag_api tests
+      - name: Ruff format
+        run: uv run ruff format --check mkgrag_api tests
+      - name: Unit tests + mkgrag_rag coverage
+        run: uv run pytest tests -m unit -q --cov=mkgrag_rag --cov-fail-under=99
