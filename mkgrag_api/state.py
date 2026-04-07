@@ -1,4 +1,4 @@
-"""Process-wide Graph RAG repository."""
+"""Lazy singleton for the process-wide ``GraphRagRepository`` (memory or Neo4j)."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ _repo: GraphRagRepository | None = None
 
 
 def _dataset_name(raw: str) -> DatasetName:
+    """Map env default to a seedable corpus size; ``catalog`` and unknown values use **small**."""
     s = (raw or "small").strip().lower()
     if s in ("small", "medium", "large"):
         return cast(DatasetName, s)

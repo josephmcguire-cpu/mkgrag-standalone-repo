@@ -69,6 +69,7 @@ def segments_to_chunks(
     for start_sec, end_sec, text in segments:
         start_ms = round(start_sec * 1000)
         end_ms = round(end_sec * 1000)
+        vec = embed_text(text)
         out.append(
             TranscriptChunkRecord(
                 chunk_id=make_chunk_id(video_id, start_ms, end_ms),
@@ -77,7 +78,8 @@ def segments_to_chunks(
                 end_sec=end_sec,
                 text=text,
                 dataset=dataset,
-                embedding=embed_text(text),
+                embedding=vec,
+                embeddings={"transcript": vec},
                 embedding_model_id=embedding_model_id,
             )
         )

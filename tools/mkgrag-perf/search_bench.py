@@ -36,7 +36,6 @@ async def main_async() -> None:
         "query": args.query_text,
         "top_k": 8,
         "dataset": "small",
-        "include_subgraph": False,
         "include_llm_answer": False,
     }
     sem = asyncio.Semaphore(args.concurrency)

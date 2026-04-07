@@ -41,6 +41,7 @@ def _chunk(
     dataset: DatasetName,
     embed: Callable[[str], list[float]],
 ) -> TranscriptChunkRecord:
+    vec = embed(text)
     return TranscriptChunkRecord(
         chunk_id=make_chunk_id(video_id, start_ms, end_ms),
         video_id=video_id,
@@ -48,7 +49,8 @@ def _chunk(
         end_sec=end_ms / 1000.0,
         text=text,
         dataset=dataset,
-        embedding=embed(text),
+        embedding=vec,
+        embeddings={"transcript": vec},
         embedding_model_id="synthetic-stable-hash",
     )
 

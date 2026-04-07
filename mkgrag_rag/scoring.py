@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 
+from mkgrag_rag.embedding_prepare import chunk_embedding_vector
 from mkgrag_rag.models import GraphRagSearchRequest
 from mkgrag_rag.state import GraphRagState
 
@@ -71,10 +72,11 @@ def rank_chunks_for_query(
     """
     filters = set(request.entity_filters)
     candidates: list[tuple[str, float]] = []
+    mode = request.embedding_mode
     for cid, chunk in state.chunks.items():
         if chunk.dataset != request.dataset:
             continue
-        emb = chunk.embedding
+        emb = chunk_embedding_vector(chunk, mode)
         if not emb:
             continue
         sim = cosine_similarity(query_embedding, emb)

@@ -20,5 +20,13 @@ jobs:
         run: uv run ruff check mkgrag_api tests
       - name: Ruff format
         run: uv run ruff format --check mkgrag_api tests
-      - name: Unit tests + mkgrag_rag coverage
-        run: uv run pytest tests -m unit -q --cov=mkgrag_rag --cov-fail-under=99
+      # Neo4j persistence is tested with mocked Bolt drivers in tests/ (no Neo4j service).
+      - name: Unit + Schemathesis API tests + backend coverage (mkgrag_rag + mkgrag_api)
+        run: uv run pytest tests -m "unit or api_schema" -q --cov=mkgrag_rag --cov=mkgrag_api --cov-fail-under=99
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Frontend tests + coverage (web/)
+        run: cd web && npm ci && npm run test:cov

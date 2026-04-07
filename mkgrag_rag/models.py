@@ -9,6 +9,9 @@ from pydantic import BaseModel, Field
 DatasetName = Literal["small", "medium", "large", "catalog"]
 EntityKind = Literal["person", "topic", "location", "franchise"]
 
+# Keys match :attr:`TranscriptChunkRecord.embeddings` and OpenAPI enum.
+EmbeddingMode = Literal["transcript", "metadata", "full"]
+
 
 class TranscriptChunkRecord(BaseModel):
     """Time-bounded transcript slice with optional embedding (stored in DB / memory)."""
@@ -22,6 +25,8 @@ class TranscriptChunkRecord(BaseModel):
     embedding: list[float] | None = None
     embedding_model_id: str | None = None
     embedding_version: str | None = None
+    #: Per-mode dense vectors (transcript / metadata / full). Neo4j may only persist ``embedding`` (transcript).
+    embeddings: dict[str, list[float]] = Field(default_factory=dict)
 
 
 class EntityRecord(BaseModel):
@@ -53,45 +58,73 @@ class ChannelRecord(BaseModel):
 
 
 class GraphRagSearchRequest(BaseModel):
-    """POST /graph-rag/search body."""
+    """POST /graph-rag/search JSON body."""
 
-    query: str
-    top_k: int = Field(default=8, ge=1, le=64)
-    hop_limit: int = Field(default=2, ge=0, le=4)
-    dataset: DatasetName = "small"
-    entity_filters: list[str] = Field(default_factory=list)
-    include_subgraph: bool = False
-    include_llm_answer: bool = False
+    query: str = Field(description="Natural-language search text (embedded with the configured FastEmbed model).")
+    top_k: int = Field(default=8, ge=1, le=64, description="Maximum hits to return.")
+    dataset: DatasetName = Field(
+        default="small",
+        description="Logical partition: small | medium | large | catalog.",
+    )
+    entity_filters: list[str] = Field(
+        default_factory=list,
+        description="If non-empty, only chunks mentioning these ``entity_id`` values are ranked.",
+    )
+    include_llm_answer: bool = Field(
+        default=False,
+        description="If true and there are hits, call Ollama (``OLLAMA_BASE_URL``) and set ``answer``.",
+    )
+    embedding_mode: EmbeddingMode = Field(
+        default="transcript",
+        description=(
+            "Which text is embedded for retrieval. Missing vectors for this mode are computed "
+            "synchronously before search (see ``chunks_embedded``, ``embedding_prepare_seconds``)."
+        ),
+    )
 
 
 class SegmentHit(BaseModel):
-    """Single ranked transcript segment."""
+    """One ranked transcript segment in search results."""
 
-    chunk_id: str
-    video_id: str
+    chunk_id: str = Field(description="Stable chunk identifier.")
+    video_id: str = Field(description="Owning video identifier.")
     start_sec: float
     end_sec: float
-    text_snippet: str
-    score: float
-    vector_distance: float
-    graph_boost: float = 0.0
-    webpage_url: str = ""
+    text_snippet: str = Field(description="Short excerpt used for display and optional LLM context.")
+    score: float = Field(description="Combined relevance score (higher is better).")
+    vector_distance: float = Field(description="Distance in embedding space for the active embedding mode.")
+    graph_boost: float = Field(default=0.0, description="Optional graph-derived boost term.")
+    webpage_url: str = Field(default="", description="Canonical URL when known (e.g. catalog ingest).")
 
 
 class GraphSubgraph(BaseModel):
-    """vis-network friendly payload (nodes/edges as lists of dicts)."""
+    """Visualization-friendly graph (e.g. React Flow / vis): loose node and edge dicts."""
 
-    nodes: list[dict[str, Any]]
-    edges: list[dict[str, Any]]
+    nodes: list[dict[str, Any]] = Field(description="Nodes with at least ``id``, ``label``, ``group`` when applicable.")
+    edges: list[dict[str, Any]] = Field(description="Edges with ``source`` / ``target`` (and optional metadata).")
 
 
 class GraphRagSearchResponse(BaseModel):
-    """Search outcome + optional subgraph and LLM summary."""
+    """Search outcome: ranked hits plus optional LLM text and embedding-prep metadata.
+
+    Graph visualization uses Neo4j Bolt from the Next.js app (``/api/graph/bolt-*``), not this response.
+    """
 
     hits: list[SegmentHit]
-    subgraph: GraphSubgraph | None = None
-    answer: str | None = None
-    debug: dict[str, Any] | None = None
+    answer: str | None = Field(default=None, description="Ollama summary when ``include_llm_answer`` was true.")
+    debug: dict[str, Any] | None = Field(default=None, description="Reserved for diagnostic payloads.")
+    embedding_mode: EmbeddingMode | None = Field(
+        default=None,
+        description="Echo of the embedding mode used for this response.",
+    )
+    embedding_prepare_seconds: float | None = Field(
+        default=None,
+        description="Seconds spent computing missing vectors for ``embedding_mode`` (0 if none).",
+    )
+    chunks_embedded: int | None = Field(
+        default=None,
+        description="Count of chunks that received a new vector in this request.",
+    )
 
 
 class EntityMentionLink(BaseModel):

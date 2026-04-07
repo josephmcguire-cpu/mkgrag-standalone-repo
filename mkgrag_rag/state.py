@@ -14,7 +14,7 @@ from mkgrag_rag.models import (
 
 @dataclass
 class GraphRagState:
-    """Vertices and adjacency for memory (and Arcade-hydrated) backends."""
+    """Vertices and adjacency for in-memory and Neo4j-hydrated backends."""
 
     chunks: dict[str, TranscriptChunkRecord] = field(default_factory=dict)
     videos: dict[str, VideoRecord] = field(default_factory=dict)

@@ -46,19 +46,15 @@ def test_search_finds_metal_hero_topic() -> None:
 
 
 @pytest.mark.unit
-def test_search_include_subgraph_non_empty_hits() -> None:
+def test_search_returns_hits_without_embedded_subgraph() -> None:
     repo = MemoryGraphRagRepository()
     load_superhero_synthetic_corpus(repo, dataset="small", embedding_dim=32, embed=_emb32)
     qe = stable_fake_embedding("metal suit flying hero", 32)
-    req = GraphRagSearchRequest(
-        query="metal suit flying hero",
-        top_k=4,
-        dataset="small",
-        include_subgraph=True,
-    )
+    req = GraphRagSearchRequest(query="metal suit flying hero", top_k=4, dataset="small")
     out = repo.search(req, qe)
-    assert out.subgraph is not None
-    assert out.subgraph.nodes
+    assert out.hits
+    sg = repo.subgraph_for_chunk(out.hits[0].chunk_id, 2, dataset="small")
+    assert sg.nodes
 
 
 @pytest.mark.unit

@@ -1,1 +1,1 @@
-"""Standalone FastAPI service for MKGRAG (Graph RAG + ArcadeDB / memory)."""
+"""Standalone FastAPI service for MKGRAG (Graph RAG + Neo4j / memory)."""

@@ -18,4 +18,7 @@ ENV PATH="/app/.venv/bin:$PATH"
 RUN python -c "from fastembed import TextEmbedding; TextEmbedding(model_name='BAAI/bge-small-en-v1.5').embed(['warmup'])"
 
 EXPOSE 8088
+# First request can be slow until fastembed is warm; compose uses the same start_period.
+HEALTHCHECK --interval=20s --timeout=5s --start-period=120s --retries=5 \
+  CMD curl -sf http://127.0.0.1:8088/health || exit 1
 CMD ["uvicorn", "mkgrag_api.main:app", "--host", "0.0.0.0", "--port", "8088"]

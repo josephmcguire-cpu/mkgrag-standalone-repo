@@ -11,7 +11,7 @@ from mkgrag_rag.memory_repository import MemoryGraphRagRepository
 
 
 @pytest.mark.unit
-def test_factory_arcadedb_empty_url_uses_memory() -> None:
-    s = SimpleNamespace(mkgrag_backend="arcadedb", arcadedb_http_url="   ")
+def test_factory_neo4j_empty_uri_uses_memory() -> None:
+    s = SimpleNamespace(mkgrag_backend="neo4j", neo4j_uri="   ")
     repo = create_graph_rag_repository(s)
     assert isinstance(repo, MemoryGraphRagRepository)

@@ -1,4 +1,4 @@
-"""FastEmbed helpers (derived from mam_common.embeddings; standalone copy)."""
+"""FastEmbed helpers: query and batch text embedding using ``Settings.embedding_model_id``."""
 
 from __future__ import annotations
 

@@ -1,30 +1,35 @@
-"""Construct graph RAG repository from host settings (mam_common.Settings or tests)."""
+"""Build a ``GraphRagRepository`` from ``mkgrag_api.settings.Settings`` or test doubles with the same attributes."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from mkgrag_rag.arcade_client import ArcadeDbHttpClient
-from mkgrag_rag.arcade_repository import ArcadeGraphRagRepository
 from mkgrag_rag.memory_repository import GraphRagRepository, MemoryGraphRagRepository
+from mkgrag_rag.neo4j_repository import Neo4jGraphRagRepository
 
 
 def create_graph_rag_repository(settings: Any) -> GraphRagRepository:
-    """Return memory backend by default; ArcadeDB when ``mkgrag_backend=arcadedb`` and URL is set."""
+    """Return memory backend by default; Neo4j when ``mkgrag_backend=neo4j`` and URI is set."""
     backend = str(getattr(settings, "mkgrag_backend", "memory") or "memory").lower().strip()
-    if backend != "arcadedb":
+    if backend != "neo4j":
         return MemoryGraphRagRepository()
-    base = str(getattr(settings, "arcadedb_http_url", "") or "").strip()
-    if not base:
+    uri = str(getattr(settings, "neo4j_uri", "") or "").strip()
+    if not uri:
         return MemoryGraphRagRepository()
-    client = ArcadeDbHttpClient(
-        base,
-        database=str(getattr(settings, "arcadedb_database", "mkgrag")),
-        user=str(getattr(settings, "arcadedb_user", "root")),
-        password=str(getattr(settings, "arcadedb_password", "")),
+    from neo4j import GraphDatabase
+
+    user = str(getattr(settings, "neo4j_user", "neo4j") or "neo4j")
+    password = str(getattr(settings, "neo4j_password", "") or "")
+    database = str(getattr(settings, "neo4j_database", "neo4j") or "neo4j")
+    no_auth = bool(getattr(settings, "neo4j_bolt_auth_disabled", False))
+    driver = (
+        GraphDatabase.driver(uri)
+        if no_auth
+        else GraphDatabase.driver(uri, auth=(user, password))
     )
-    return ArcadeGraphRagRepository(
-        client,
+    return Neo4jGraphRagRepository(
+        driver,
+        database=database,
         embedding_dim=int(getattr(settings, "embedding_dim", 384)),
-        auto_seed_if_empty=bool(getattr(settings, "mkgrag_auto_seed_arcade", True)),
+        auto_seed_if_empty=bool(getattr(settings, "mkgrag_auto_seed_neo4j", True)),
     )

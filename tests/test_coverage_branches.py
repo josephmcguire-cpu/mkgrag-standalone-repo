@@ -1,4 +1,4 @@
-"""Targeted branches for ≥99% mkgrag_rag coverage (non-Arcade modules)."""
+"""Targeted branches for ≥99% mkgrag_rag coverage (mkgrag_rag helpers)."""
 
 from __future__ import annotations
 
@@ -44,13 +44,11 @@ def test_rank_skips_wrong_dataset_chunks() -> None:
 
 
 @pytest.mark.unit
-def test_search_subgraph_when_no_hits() -> None:
+def test_search_no_hits() -> None:
     repo = MemoryGraphRagRepository()
-    req = GraphRagSearchRequest(query="q", dataset="small", include_subgraph=True, top_k=2)
+    req = GraphRagSearchRequest(query="q", dataset="small", top_k=2)
     out = repo.search(req, [1.0, 0.0])
     assert out.hits == []
-    assert out.subgraph is not None
-    assert out.subgraph.nodes == []
 
 
 @pytest.mark.unit

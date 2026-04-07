@@ -10,3 +10,5 @@ dist/
 coverage.xml
 .env
 !.env.example
+web/.env.local
+.hypothesis/

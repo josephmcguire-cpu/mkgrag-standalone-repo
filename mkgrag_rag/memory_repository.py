@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any, Protocol
 
+from mkgrag_rag.embedding_prepare import ensure_embeddings_for_state
 from mkgrag_rag.models import (
     ChannelRecord,
     DatasetName,
@@ -84,14 +86,24 @@ def ego_graph_from_state(state: GraphRagState, chunk_id: str, hop_limit: int) ->
 
 
 class GraphRagRepository(Protocol):
-    """Search and subgraph over transcript chunks + entities."""
+    """Search over transcript chunks + entities; optional ``subgraph_for_chunk`` for tooling/tests."""
 
     def search(
         self,
         request: GraphRagSearchRequest,
         query_embedding: list[float],
     ) -> GraphRagSearchResponse:
-        """Rank chunks using ``query_embedding`` and return hits / optional subgraph."""
+        """Rank chunks using ``query_embedding`` and return hits (no embedded subgraph)."""
+        ...
+
+    def ensure_search_embeddings(
+        self,
+        request: GraphRagSearchRequest,
+        embed_texts: Callable[[list[str]], list[list[float]]],
+        *,
+        model_id: str,
+    ) -> tuple[int, float]:
+        """Fill missing ``request.embedding_mode`` vectors; returns ``(chunks_updated, seconds)``."""
         ...
 
     def subgraph_for_chunk(
@@ -142,6 +154,15 @@ class MemoryGraphRagRepository:
     def add_mention(self, chunk_id: str, entity_id: str) -> None:
         self._state.chunk_entities.setdefault(chunk_id, set()).add(entity_id)
 
+    def ensure_search_embeddings(
+        self,
+        request: GraphRagSearchRequest,
+        embed_texts: Callable[[list[str]], list[list[float]]],
+        *,
+        model_id: str,
+    ) -> tuple[int, float]:
+        return ensure_embeddings_for_state(self._state, request, embed_texts, model_id=model_id)
+
     def search(
         self,
         request: GraphRagSearchRequest,
@@ -149,8 +170,7 @@ class MemoryGraphRagRepository:
     ) -> GraphRagSearchResponse:
         ranked = rank_chunks_for_query(query_embedding, request, self._state)
         hits = collect_hits_from_ranked(ranked, self._state)
-        subgraph = self._build_subgraph_for_hits(hits, request) if request.include_subgraph else None
-        return GraphRagSearchResponse(hits=hits, subgraph=subgraph, answer=None, debug=None)
+        return GraphRagSearchResponse(hits=hits, answer=None, debug=None)
 
     def subgraph_for_chunk(
         self,
@@ -161,11 +181,6 @@ class MemoryGraphRagRepository:
     ) -> GraphSubgraph:
         st = filter_state_by_dataset(self._state, dataset)
         return ego_graph_from_state(st, chunk_id, hop_limit)
-
-    def _build_subgraph_for_hits(self, hits, request: GraphRagSearchRequest) -> GraphSubgraph:
-        if not hits:
-            return GraphSubgraph(nodes=[], edges=[])
-        return self.subgraph_for_chunk(hits[0].chunk_id, request.hop_limit, dataset=request.dataset)
 
     def purge_video_dataset(self, video_id: str, dataset: DatasetName) -> None:
         """Remove chunks (and video_chunks index entries) for one video + dataset (re-ingest)."""
@@ -183,7 +198,7 @@ class MemoryGraphRagRepository:
 
 
 def filter_state_by_dataset(state: GraphRagState, dataset: DatasetName) -> GraphRagState:
-    """Return a shallow copy restricted to one dataset (Arcade hydration)."""
+    """Return a shallow copy restricted to one dataset (Neo4j hydration)."""
     out = GraphRagState()
     for cid, ch in state.chunks.items():
         if ch.dataset == dataset:

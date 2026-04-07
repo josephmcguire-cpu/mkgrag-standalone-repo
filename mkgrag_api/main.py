@@ -12,7 +12,17 @@ from mkgrag_api.settings import get_settings
 
 log = logging.getLogger(__name__)
 
-app = FastAPI(title="MKGRAG API", version="0.1.0", description="Graph RAG + transcript segments (standalone service)")
+app = FastAPI(
+    title="MKGRAG API",
+    version="0.1.0",
+    description=(
+        "Standalone graph RAG API over **transcript chunks** (Video, TranscriptChunk, Entity, Channel). "
+        "Backends: in-memory (**memory**) or **Neo4j** over Bolt (`MKGRAG_BACKEND`, `NEO4J_URI`). "
+        "Features: hybrid-ish ranking, optional **embedding modes** (transcript / metadata / full), "
+        "optional **Ollama** blurbs on search, and **`GET /graph-rag/health`** with Ollama + Whisper probes. "
+        "Liveness: **`GET /health`** (plain JSON) for load balancers and Docker healthchecks."
+    ),
+)
 
 
 def _configure_cors(application: FastAPI) -> None:
@@ -30,7 +40,11 @@ _configure_cors(app)
 app.include_router(graph_rag_router)
 
 
-@app.get("/health")
+@app.get(
+    "/health",
+    summary="Liveness",
+    description="Minimal probe for orchestration; use `/graph-rag/health` for full status.",
+)
 def root_health() -> dict[str, str]:
     return {"status": "ok", "service": "mkgrag-api"}
 
@@ -41,5 +55,5 @@ def run() -> None:
     uvicorn.run("mkgrag_api.main:app", host="0.0.0.0", port=8088, reload=False)
 
 
-if __name__ == "__main__":
+if __name__ == "__main__":  # pragma: no cover
     run()

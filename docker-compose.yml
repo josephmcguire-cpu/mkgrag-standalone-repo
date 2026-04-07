@@ -1,32 +1,98 @@
-# Default: API only on :8088. Optional ArcadeDB: `docker compose --profile mkgrag up -d`
-# When using ArcadeDB, set ARCADEDB_HTTP_URL=http://arcadedb:2480 on the api service (override or .env).
+# Default: API only on :8088 (memory backend).
+#
+# Neo4j + API: docker compose --profile mkgrag up -d --build
+# Then point the API at the DB (hostnames are on the compose network), e.g. in .env:
+#   MKGRAG_BACKEND=neo4j
+#   NEO4J_URI=bolt://neo4j:7687
+#   NEO4J_USER=neo4j
+#   NEO4J_BOLT_AUTH_DISABLED=1
+#   NEO4J_PASSWORD=   (empty when auth off; or set password if using NEO4J_AUTH=neo4j/mkgraglocal)
+#   NEO4J_DATABASE=neo4j
+#
+# Next.js Bolt (host): web/.env.local → NEO4J_URI=bolt://127.0.0.1:17687 (published Bolt; avoids clashing with :7687)
+#
+# Ollama / Whisper from the API container (host services on Mac/Win): use host.docker.internal
+#   OLLAMA_BASE_URL=http://host.docker.internal:11434
+#   WHISPER_BASE_URL=http://host.docker.internal:9000
+#
+# Optional JSON /health stub on :9000 (so WHISPER_BASE_URL is reachable in dev):
+#   docker compose --profile whisper up -d
+# Then WHISPER_BASE_URL=http://whisper-stub:80 (compose network) or http://localhost:9000 from host API.
+name: mkgrag
+
 services:
   api:
     build: .
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "8088:8088"
+    depends_on:
+      neo4j:
+        condition: service_healthy
+        required: false
     environment:
-      - API_CORS_ORIGINS=${API_CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000,http://localhost:8088}
+      - API_CORS_ORIGINS=${API_CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001,http://localhost:3002,http://127.0.0.1:3002,http://localhost:8088}
       - MKGRAG_BACKEND=${MKGRAG_BACKEND:-memory}
-      - ARCADEDB_HTTP_URL=${ARCADEDB_HTTP_URL:-}
-      - ARCADEDB_USER=${ARCADEDB_USER:-root}
-      - ARCADEDB_PASSWORD=${ARCADEDB_PASSWORD:-}
-      - ARCADEDB_DATABASE=${ARCADEDB_DATABASE:-mkgrag}
+      - MKGRAG_DEFAULT_DATASET=${MKGRAG_DEFAULT_DATASET:-small}
+      - NEO4J_URI=${NEO4J_URI:-}
+      - NEO4J_USER=${NEO4J_USER:-neo4j}
+      - NEO4J_PASSWORD=${NEO4J_PASSWORD:-}
+      - NEO4J_DATABASE=${NEO4J_DATABASE:-neo4j}
+      - NEO4J_BOLT_AUTH_DISABLED=${NEO4J_BOLT_AUTH_DISABLED:-}
       - MKGRAG_AUTO_SEED_MEMORY=${MKGRAG_AUTO_SEED_MEMORY:-true}
-      - MKGRAG_AUTO_SEED_ARCADE=${MKGRAG_AUTO_SEED_ARCADE:-true}
+      - MKGRAG_AUTO_SEED_NEO4J=${MKGRAG_AUTO_SEED_NEO4J:-true}
       - EMBEDDING_MODEL_ID=${EMBEDDING_MODEL_ID:-BAAI/bge-small-en-v1.5}
       - EMBEDDING_DIM=${EMBEDDING_DIM:-384}
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-}
+      - OLLAMA_MODEL=${OLLAMA_MODEL:-tinyllama}
+      - OLLAMA_CHAT_NUM_CTX=${OLLAMA_CHAT_NUM_CTX:-4096}
+      - WHISPER_BASE_URL=${WHISPER_BASE_URL:-}
+      - WHISPER_HEALTH_PATH=${WHISPER_HEALTH_PATH:-/health}
+    env_file:
+      - path: .env
+        required: false
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:8088/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
 
-  arcadedb:
-    image: arcadedata/arcadedb:latest
+  neo4j:
+    image: neo4j:5-community
     profiles: ["mkgrag"]
+    restart: unless-stopped
     ports:
-      - "2480:2480"
-      - "2424:2424"
+      - "${MKGRAG_NEO4J_HTTP_PORT:-17474}:7474"
+      - "${MKGRAG_NEO4J_BOLT_PORT:-17687}:7687"
     environment:
-      JAVA_OPTS: "-Darcadedb.server.rootPassword=mkgraglocal"
+      # Default: no native auth (local dev). Applies only on a **first-time** /data volume; an existing
+      # volume keeps its prior credentials until you remove it (`docker compose … down -v` or volume rm).
+      # Password mode: set NEO4J_AUTH=neo4j/mkgraglocal (or your user/password) and use NEO4J_BOLT_AUTH_DISABLED=0 in .env.
+      NEO4J_AUTH: ${NEO4J_AUTH:-none}
+    # Graph store persists in Docker volume mkgrag_neo4j (see bottom). Survives stop/restart and
+    # `docker compose down` (without -v). Remove data only with `docker compose down -v` or `docker volume rm …`.
     volumes:
-      - mkgrag_arcadedb:/data/databases
+      - mkgrag_neo4j:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:7474 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+
+  whisper-stub:
+    image: nginx:alpine
+    profiles: ["whisper"]
+    restart: unless-stopped
+    ports:
+      - "9000:80"
+    volumes:
+      - ./docker/whisper-stub/default.conf:/etc/nginx/conf.d/default.conf:ro
 
 volumes:
-  mkgrag_arcadedb:
+  # Named volume = persistent on-disk store (Docker manages path). Inspect: docker volume ls | grep neo4j
+  mkgrag_neo4j:
+    driver: local
